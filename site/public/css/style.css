@@ -1,20 +1,24 @@
 /* ============================================================
    Fun4Kids ASBL — shared stylesheet
-   Colors: orange #F26E38 (primary), white #FEFEFE (dominant bg),
-   blue #24ABE2 and green #85C441 used only as accents/badges.
+   Colors: orange #C94A1E (primary), white #FEFEFE (dominant bg),
+   blue #156E92 and green #4A7A1D used only as accents/badges.
+   Darkened from the original brand hues (--orange-vivid keeps
+   the brighter #F26E38 for footer-hover-on-dark-background only)
+   so text/icons meet WCAG AA contrast on light backgrounds.
    ============================================================ */
 
 :root {
-  --orange: #F26E38;
-  --orange-dark: #D9542A;
+  --orange: #BB4015;
+  --orange-dark: #A3380F;
+  --orange-vivid: #F26E38;
   --orange-soft: #FFF0E7;
   --orange-pale: #FFF3EC;
   --orange-pale-2: #FBDFCF;
-  --blue: #24ABE2;
-  --blue-dark: #1B8CBB;
+  --blue: #156E92;
+  --blue-dark: #0F5B78;
   --blue-soft: #E4F4FD;
-  --green: #85C441;
-  --green-dark: #5E9226;
+  --green: #4A7A1D;
+  --green-dark: #3A6016;
   --green-soft: #EAF7DC;
   --purple: #6B3FA0;
   --white: #FEFEFE;
@@ -22,7 +26,7 @@
   --ink: #2E2A27;
   --ink-soft: #4A423D;
   --muted: #6B625C;
-  --muted-2: #8A807A;
+  --muted-2: #6A5F58;
   --border: #F6E7DE;
   --border-strong: #F6DCCC;
   --input-border: #F0DFD4;
@@ -402,18 +406,18 @@ section { position: relative; }
 }
 .site-footer__social a:hover { background: var(--orange); color: #fff; }
 .site-footer__col { display: flex; flex-direction: column; gap: 14px; }
-.site-footer__col h4 { font-weight: 700; font-size: 19px; color: #fff; }
+.site-footer__col h3 { font-weight: 700; font-size: 19px; color: #fff; }
 .site-footer__col a, .site-footer__col span { font-size: 15.5px; color: var(--footer-text); line-height: 1.7; }
-.site-footer__col a:hover { color: var(--orange); }
+.site-footer__col a:hover { color: var(--orange-vivid); }
 .site-footer__bottom {
   max-width: var(--max); margin: 38px auto 0; padding-top: 22px;
   border-top: 1px solid var(--footer-line);
   display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap;
 }
-.site-footer__bottom span { font-size: 14px; color: var(--muted-2); }
+.site-footer__bottom span { font-size: 14px; color: var(--footer-text); }
 .site-footer__bottom-links { display: flex; gap: 26px; flex-wrap: wrap; }
-.site-footer__bottom-links a { font-size: 14px; color: var(--muted-2); }
-.site-footer__bottom-links a:hover { color: var(--orange); }
+.site-footer__bottom-links a { font-size: 14px; color: var(--footer-text); }
+.site-footer__bottom-links a:hover { color: var(--orange-vivid); }
 
 /* ---------- Utility grids ---------- */
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
