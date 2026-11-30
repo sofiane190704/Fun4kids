@@ -3,26 +3,84 @@
 // POST /api/inscription which appends a row to a per-activity CSV file.
 (function () {
   const LABELS = { academie: 'Académie de futsal', anniv: 'Anniversaire', stage: 'Stage', sejour: 'Séjour sportif' };
-  const SEMAINE_PARAM_MAP = {
-    'halloween-1': 'Halloween approche ! — 19 au 23 octobre',
-    'halloween-2': 'Halloween, la suite ! — 26 au 30 octobre',
-    'noel': 'Semaine givrée — 22 au 24 décembre',
+
+  // Une entrée par semaine de stage affichée sur stages.html. `bands` liste
+  // les tranches d'âge proposées (une seule pour un stage à prix unique,
+  // comme le Stage de Futsal) ; `id` est soumis dans le champ caché
+  // stage_age_band (clé stable pour le calcul du prix), `label` est le
+  // texte affiché dans le menu déroulant. Même table que
+  // lib/payment.js (STAGE_PRICES_CENTS) ; le serveur recalcule de toute
+  // façon le montant final à partir de stage_semaine_slug + stage_age_band.
+  const STAGE_WEEKS = {
+    'petits-lutins': {
+      label: 'Les petits lutins — 21 au 24 décembre',
+      bands: [
+        { id: 'young', range: '2,5 – 5 ans', price: '70 €', label: '2,5 – 5 ans (70 €)' },
+        { id: 'old', range: '8 – 12 ans', price: '80 €', label: '8 – 12 ans (80 €)' },
+      ],
+      garderie: { matin: 'Matin (dès 7h15)', soir: "Soir (jusqu'à 18h)" },
+    },
+    'fabrique-etoiles': {
+      label: 'La fabrique aux étoiles — 28 au 31 décembre',
+      bands: [
+        { id: 'young', range: '2,5 – 5 ans', price: '70 €', label: '2,5 – 5 ans (70 €)' },
+        { id: 'old', range: '8 – 12 ans', price: '80 €', label: '8 – 12 ans (80 €)' },
+      ],
+      garderie: { matin: 'Matin (dès 7h15)', soir: "Soir (jusqu'à 18h)" },
+    },
+    'futsal-noel': {
+      label: 'Stage de Futsal — 28 au 30 décembre',
+      bands: [
+        { id: 'flat', range: '6 – 15 ans', price: '60 €', label: '6 – 15 ans (60 €)' },
+      ],
+      garderie: { matin: 'Matin (dès 8h)', soir: "Soir (jusqu'à 17h)" },
+    },
   };
+  const SEMAINE_PARAM_MAP = Object.fromEntries(
+    Object.entries(STAGE_WEEKS).map(([slug, week]) => [slug, week.label])
+  );
   // Reverse of the map above — used to derive a stable filename slug
   // (data/stage-<slug>.xlsx) from the select's display label, so the
   // per-week workbook survives the wording changing slightly later.
   const STAGE_WEEK_SLUGS = Object.fromEntries(
     Object.entries(SEMAINE_PARAM_MAP).map(([slug, label]) => [label, slug])
   );
-  // Prix par semaine (voir stages.html) — la Semaine givrée (3 jours) coûte
-  // moins cher que les semaines de 5 jours d'Halloween. Même table que
-  // lib/payment.js ; le serveur recalcule de toute façon le montant final.
-  const STAGE_PRICES = {
-    'halloween-1': { young: '85 €', old: '100 €' },
-    'halloween-2': { young: '85 €', old: '100 €' },
-    'noel': { young: '75 €', old: '90 €' },
-    default: { young: '85 €', old: '100 €' },
-  };
+
+  function currentStageWeek(form) {
+    const sel = form.querySelector('[name="stage_semaine"]');
+    const slug = (sel && STAGE_WEEK_SLUGS[sel.value]) || 'petits-lutins';
+    return STAGE_WEEKS[slug] || STAGE_WEEKS['petits-lutins'];
+  }
+
+  // Régénère les options "Tranche d'âge" et "Garderie" selon la semaine de
+  // stage choisie (le Stage de Futsal n'a qu'une tranche d'âge à prix
+  // unique, et des horaires de garderie différents des autres semaines).
+  function updateStageFields() {
+    const form = document.getElementById('inscription-form');
+    const ageSel = form.querySelector('[data-stage-age]');
+    const bandInput = form.querySelector('[data-stage-age-band]');
+    const garderieSel = form.querySelector('[data-stage-garderie]');
+    if (!ageSel) return;
+    const week = currentStageWeek(form);
+
+    ageSel.innerHTML = '';
+    week.bands.forEach((band) => {
+      const opt = document.createElement('option');
+      opt.textContent = band.label;
+      ageSel.appendChild(opt);
+    });
+    if (bandInput) bandInput.value = week.bands[0].id;
+
+    if (garderieSel) {
+      const options = ['Non merci', week.garderie.matin, week.garderie.soir, 'Matin et soir'];
+      garderieSel.innerHTML = '';
+      options.forEach((text) => {
+        const opt = document.createElement('option');
+        opt.textContent = text;
+        garderieSel.appendChild(opt);
+      });
+    }
+  }
 
   let state = { step: 1, activity: null };
 
@@ -43,6 +101,19 @@
       academieFormule.addEventListener('change', updateAcademieJourVisibility);
     }
 
+    const stageSemaine = form.querySelector('[name="stage_semaine"]');
+    if (stageSemaine) stageSemaine.addEventListener('change', updateStageFields);
+    const stageAge = form.querySelector('[data-stage-age]');
+    if (stageAge) {
+      stageAge.addEventListener('change', () => {
+        const bandInput = form.querySelector('[data-stage-age-band]');
+        const week = currentStageWeek(form);
+        const band = week.bands[stageAge.selectedIndex] || week.bands[0];
+        if (bandInput) bandInput.value = band.id;
+      });
+    }
+    updateStageFields();
+
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       goToStep(3);
@@ -57,7 +128,7 @@
       goToStep(1);
     });
 
-    // Deep-link: /inscription.html?activite=stage&semaine=halloween-1
+    // Deep-link: /inscription.html?activite=stage&semaine=petits-lutins
     const params = new URLSearchParams(window.location.search);
     const activite = params.get('activite');
     if (activite && LABELS[activite]) {
@@ -66,6 +137,7 @@
       if (activite === 'stage' && semaine && SEMAINE_PARAM_MAP[semaine]) {
         const sel = form.querySelector('[name="stage_semaine"]');
         if (sel) sel.value = SEMAINE_PARAM_MAP[semaine];
+        updateStageFields();
       }
     }
   });
@@ -136,11 +208,10 @@
       return { price: '140 €', note: '10 enfants minimum × 14 €' };
     }
     if (activity === 'stage') {
-      const slug = STAGE_WEEK_SLUGS[data.stage_semaine] || null;
-      const table = STAGE_PRICES[slug] || STAGE_PRICES.default;
-      return /6 – 12/.test(data.stage_age || '')
-        ? { price: table.old, note: '6 – 12 ans, garderie incluse · -10% dès le 2e enfant' }
-        : { price: table.young, note: '2,5 – 5 ans, garderie incluse · -10% dès le 2e enfant' };
+      const slug = STAGE_WEEK_SLUGS[data.stage_semaine] || 'petits-lutins';
+      const week = STAGE_WEEKS[slug] || STAGE_WEEKS['petits-lutins'];
+      const band = week.bands.find((b) => b.id === data.stage_age_band) || week.bands[0];
+      return { price: band.price, note: band.range + ', garderie incluse · -10% dès le 2e enfant' };
     }
     if (activity === 'sejour') return { price: '750 €', note: 'transport et pension complète inclus' };
     return { price: '—', note: '' };

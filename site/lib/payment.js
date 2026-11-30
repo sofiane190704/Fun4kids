@@ -67,16 +67,17 @@ if (IBAN_RAW && !isValidIban(IBAN_RAW)) {
 // par erreur.
 const CLIENT_ONLY_FIELDS = ['montant', 'montant_note'];
 
-// Prix par semaine de stage (public/stages.html) — la "Semaine givrée" de
-// Noël ne dure que 3 jours et coûte donc moins cher que les semaines de 5
-// jours d'Halloween. Clé = stage_semaine_slug (voir
-// public/js/inscription.js, même table). "default" sert de garde-fou si le
-// slug est absent/inconnu (ne devrait pas arriver via le formulaire réel).
+// Prix par semaine de stage (public/stages.html) — clé = stage_semaine_slug,
+// même table que STAGE_WEEKS dans public/js/inscription.js. Une semaine à
+// tarif unique (ex. le Stage de Futsal, 6-15 ans) n'a qu'une entrée "flat" ;
+// les autres ont "young"/"old" selon la tranche d'âge choisie
+// (stage_age_band). "default" sert de garde-fou si le slug est
+// absent/inconnu (ne devrait pas arriver via le formulaire réel).
 const STAGE_PRICES_CENTS = {
-  'halloween-1': { young: 8500, old: 10000 },
-  'halloween-2': { young: 8500, old: 10000 },
-  noel: { young: 7500, old: 9000 },
-  default: { young: 8500, old: 10000 },
+  'petits-lutins': { young: 7000, old: 8000 },
+  'fabrique-etoiles': { young: 7000, old: 8000 },
+  'futsal-noel': { flat: 6000 },
+  default: { young: 7000, old: 8000 },
 };
 
 /** Montant en centimes, même grille que public/js/inscription.js.
@@ -97,7 +98,8 @@ function computeAmountCents(activity, rawData) {
   }
   if (activity === 'stage') {
     const table = STAGE_PRICES_CENTS[data.stage_semaine_slug] || STAGE_PRICES_CENTS.default;
-    return /6 – 12/.test(data.stage_age || '') ? table.old : table.young;
+    if (table.flat != null) return table.flat;
+    return data.stage_age_band === 'old' ? table.old : table.young;
   }
   if (activity === 'sejour') return 75000;
   return null;

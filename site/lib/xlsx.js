@@ -3,7 +3,7 @@
 // listings (title row, bold header row, borders, wide enough to print).
 //
 // Design choices (see conversation with the user for context):
-//  - Stages: one .xlsx PER WEEK (e.g. stage-halloween-1.xlsx), with L/M/M/J/V
+//  - Stages: one .xlsx PER WEEK (e.g. stage-petits-lutins.xlsx), with L/M/M/J/V
 //    attendance columns left blank for staff to tick by hand, and a trailing
 //    ANIMATEUR column left blank for manual group assignment — matching the
 //    ASBL's own "Listing présence" sheets.

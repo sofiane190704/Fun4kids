@@ -187,22 +187,23 @@
       <label class="field">
         <span class="label">Semaine de stage</span>
         <select name="stage_semaine">
-          <option>Halloween approche ! — 19 au 23 octobre</option>
-          <option>Halloween, la suite ! — 26 au 30 octobre</option>
-          <option>Semaine givrée — 22 au 24 décembre</option>
+          <option>Les petits lutins — 21 au 24 décembre</option>
+          <option>La fabrique aux étoiles — 28 au 31 décembre</option>
+          <option>Stage de Futsal — 28 au 30 décembre</option>
         </select>
       </label>
       <div class="form-grid-2">
         <label class="field">
           <span class="label">Tranche d'âge</span>
-          <select name="stage_age">
-            <option>2,5 – 5 ans (85 €)</option>
-            <option>6 – 12 ans (100 €)</option>
+          <select name="stage_age" data-stage-age>
+            <option>2,5 – 5 ans (70 €)</option>
+            <option>8 – 12 ans (80 €)</option>
           </select>
+          <input type="hidden" name="stage_age_band" data-stage-age-band value="young">
         </label>
         <label class="field">
           <span class="label">Garderie souhaitée</span>
-          <select name="stage_garderie">
+          <select name="stage_garderie" data-stage-garderie>
             <option>Non merci</option>
             <option>Matin (dès 7h15)</option>
             <option>Soir (jusqu'à 18h)</option>

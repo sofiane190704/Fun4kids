@@ -118,7 +118,7 @@ password or token is ever stored server-side beyond the env var itself.
   formatted to match the ASBL's existing paper listings (title row, bold
   header row, borders):
   - `stage-<semaine>.xlsx` — **one workbook per stage week** (e.g.
-    `stage-halloween-1.xlsx`), columns `N° · NOM · PRENOM · AGE · GSM · MAIL
+    `stage-petits-lutins.xlsx`), columns `N° · NOM · PRENOM · AGE · GSM · MAIL
     · PAIEMENT · L · M · M · J · V · ANIMATEUR`. PAIEMENT, the daily
     attendance columns and ANIMATEUR are left blank for staff to fill in by
     hand and print.
@@ -138,7 +138,7 @@ password or token is ever stored server-side beyond the env var itself.
   that don't belong on a printable roster end up, notably the "informations
   utiles à l'encadrement" (allergies / medical notes) field.
 - Activity/CTA links across pages deep-link into the inscription flow, e.g.
-  `inscription.html?activite=stage&semaine=halloween-1` pre-selects the
+  `inscription.html?activite=stage&semaine=petits-lutins` pre-selects the
   activity (and week, for stages).
 
 ## Notification par e-mail à l'ASBL (nouvelle inscription / contact)
@@ -215,9 +215,13 @@ Les séances spécifiques / gardien de l'Académie n'ont pas de prix fixe :
 la communication est affichée, sans montant ni QR code.
 
 Les stages ont un prix différent par semaine (`lib/payment.js`, table
-`STAGE_PRICES_CENTS`, clé = `stage_semaine_slug`) : les semaines d'Halloween
-(5 jours) coûtent 85 €/100 € selon l'âge, la Semaine givrée de Noël (3
-jours) coûte 75 €/90 €.
+`STAGE_PRICES_CENTS`, clé = `stage_semaine_slug`) : actuellement "Les petits
+lutins" et "La fabrique aux étoiles" (70 €/80 € selon l'âge) et le "Stage de
+Futsal" à prix unique (60 €, 6-15 ans, pas de distinction par âge — table
+`{ flat: ... }` plutôt que `{ young, old }`). La tranche d'âge choisie est
+transmise par le champ caché `stage_age_band` (`young`/`old`/`flat`,
+voir `public/js/inscription.js`, `STAGE_WEEKS`), pas par analyse du texte
+affiché — plus robuste quand les libellés changent.
 
 **Tarif famille** : -10% appliqué automatiquement dès le 2e enfant d'un
 même responsable (identifié par e-mail) inscrit à l'académie ou à un stage
