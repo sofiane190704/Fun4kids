@@ -16,7 +16,7 @@
       label: 'Les petits lutins — 21 au 24 décembre',
       bands: [
         { id: 'young', range: '2,5 – 5 ans', price: '70 €', label: '2,5 – 5 ans (70 €)' },
-        { id: 'old', range: '8 – 12 ans', price: '80 €', label: '8 – 12 ans (80 €)' },
+        { id: 'old', range: '6 – 12 ans', price: '80 €', label: '6 – 12 ans (80 €)' },
       ],
       garderie: { matin: 'Matin (dès 7h15)', soir: "Soir (jusqu'à 18h)" },
     },
@@ -24,7 +24,7 @@
       label: 'La fabrique aux étoiles — 28 au 31 décembre',
       bands: [
         { id: 'young', range: '2,5 – 5 ans', price: '70 €', label: '2,5 – 5 ans (70 €)' },
-        { id: 'old', range: '8 – 12 ans', price: '80 €', label: '8 – 12 ans (80 €)' },
+        { id: 'old', range: '6 – 12 ans', price: '80 €', label: '6 – 12 ans (80 €)' },
       ],
       garderie: { matin: 'Matin (dès 7h15)', soir: "Soir (jusqu'à 18h)" },
     },
