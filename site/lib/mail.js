@@ -1,6 +1,7 @@
 // Notifie l'ASBL par e-mail à chaque nouvelle inscription et à chaque
-// message du formulaire de contact, via l'API HTTP de Resend
-// (https://resend.com) — un simple fetch, pas de SDK.
+// message du formulaire de contact, et envoie une confirmation à la personne
+// qui s'inscrit, via l'API HTTP de Resend (https://resend.com) — un simple
+// fetch, pas de SDK.
 //
 // Configuration (Vercel → Settings → Environment Variables) :
 //  - RESEND_API_KEY — obligatoire ; sans elle, aucun e-mail n'est envoyé.
@@ -67,8 +68,15 @@ function inscriptionSummaryRows(activite, data) {
   return rows;
 }
 
-async function sendEmail(subject, html) {
-  if (!RESEND_API_KEY || !MAIL_TO) return; // pas configuré -> silencieux
+// Vérification volontairement simple (pas de regex RFC complète) : on veut
+// juste écarter les cas évidents (champ vide, oubli du @) avant de dépenser
+// un envoi Resend, pas valider finement l'adresse.
+function looksLikeEmail(str) {
+  return typeof str === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(str.trim());
+}
+
+async function sendEmail(to, subject, html) {
+  if (!RESEND_API_KEY) return; // pas configuré -> silencieux
   try {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -76,7 +84,7 @@ async function sendEmail(subject, html) {
         Authorization: `Bearer ${RESEND_API_KEY}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ from: MAIL_FROM, to: [MAIL_TO], subject, html }),
+      body: JSON.stringify({ from: MAIL_FROM, to: [to], subject, html }),
     });
     if (!res.ok) {
       const body = await res.text().catch(() => '');
@@ -95,6 +103,7 @@ function wrapEmail(title, bodyHtml) {
 }
 
 async function notifyInscription(activite, data, payment) {
+  if (!MAIL_TO) return; // adresse de l'ASBL non configurée -> silencieux
   const label = ACTIVITY_LABELS[activite] || activite;
   const rows = inscriptionSummaryRows(activite, data)
     .map(([k, v]) => `<tr><td style="padding:3px 14px 3px 0;color:#8A807A;white-space:nowrap">${escapeHtml(k)}</td><td style="padding:3px 0;font-weight:700">${escapeHtml(v)}</td></tr>`)
@@ -107,16 +116,56 @@ async function notifyInscription(activite, data, payment) {
     ${paymentLine}
     <p style="margin-top:20px;font-size:13px;color:#8A807A">Détail complet (dont les éventuelles informations médicales) dans le panneau admin du site.</p>
   `);
-  await sendEmail(`Nouvelle inscription — ${label}`, html);
+  await sendEmail(MAIL_TO, `Nouvelle inscription — ${label}`, html);
 }
 
 async function notifyContact(data) {
+  if (!MAIL_TO) return; // adresse de l'ASBL non configurée -> silencieux
   const html = wrapEmail('Nouveau message de contact', `
     <p><strong>${escapeHtml(data.nom)}</strong> — ${escapeHtml(data.email)}</p>
     <p><strong>Sujet :</strong> ${escapeHtml(data.sujet || '—')}</p>
     <p style="white-space:pre-wrap;background:#FFF3EC;border-radius:12px;padding:14px">${escapeHtml(data.message)}</p>
   `);
-  await sendEmail(`Nouveau message de contact${data.sujet ? ' — ' + data.sujet : ''}`, html);
+  await sendEmail(MAIL_TO, `Nouveau message de contact${data.sujet ? ' — ' + data.sujet : ''}`, html);
 }
 
-module.exports = { notifyInscription, notifyContact };
+// Confirmation envoyée à la personne qui s'inscrit (pas à l'ASBL). N'envoie
+// rien si l'adresse du formulaire est absente ou manifestement invalide —
+// jamais bloquant, comme les autres notifications de ce fichier.
+async function confirmInscription(activite, data, payment) {
+  if (!looksLikeEmail(data.parent_email)) return;
+  const label = ACTIVITY_LABELS[activite] || activite;
+  const rows = inscriptionSummaryRows(activite, data)
+    .map(([k, v]) => `<tr><td style="padding:3px 14px 3px 0;color:#8A807A;white-space:nowrap">${escapeHtml(k)}</td><td style="padding:3px 0;font-weight:700">${escapeHtml(v)}</td></tr>`)
+    .join('');
+
+  let paymentBlock = `<p style="margin-top:18px">Le montant de cette formule dépend du nombre de séances réservées. Notre équipe revient vers vous rapidement avec les informations de paiement.</p>`;
+  if (payment) {
+    const qrImg = payment.qr
+      ? `<img src="${payment.qr}" alt="QR code de paiement" width="160" height="160" style="display:block;margin:14px 0">`
+      : '';
+    paymentBlock = `
+      <p style="margin-top:18px">Pour réserver définitivement la place, merci d'effectuer le virement suivant :</p>
+      <table style="border-collapse:collapse;background:#FFF3EC;border-radius:12px">
+        <tr><td style="padding:6px 14px;color:#8A807A">Bénéficiaire</td><td style="padding:6px 14px;font-weight:700">${escapeHtml(payment.beneficiary)}</td></tr>
+        <tr><td style="padding:6px 14px;color:#8A807A">IBAN</td><td style="padding:6px 14px;font-weight:700;font-family:monospace">${escapeHtml(payment.iban)}</td></tr>
+        <tr><td style="padding:6px 14px;color:#8A807A">Montant</td><td style="padding:6px 14px;font-weight:700">${escapeHtml(payment.amount || '—')}</td></tr>
+        <tr><td style="padding:6px 14px;color:#8A807A">Communication</td><td style="padding:6px 14px;font-weight:700;font-family:monospace">${escapeHtml(payment.reference)}</td></tr>
+      </table>
+      ${qrImg}
+      <p style="font-size:13px;color:#8A807A">Merci d'indiquer exactement cette communication : elle nous permet d'associer votre virement à l'inscription. Dès réception, nous vous confirmons la réservation.</p>
+    `;
+  }
+
+  const html = wrapEmail(`Votre demande d'inscription — ${label}`, `
+    <p>Bonjour${data.parent_nom ? ' ' + escapeHtml(data.parent_nom) : ''},</p>
+    <p>Nous avons bien reçu votre demande d'inscription chez Fun4Kids. Voici le récapitulatif :</p>
+    <table style="border-collapse:collapse">${rows}</table>
+    ${paymentBlock}
+    <p style="margin-top:20px">Une question ? Écrivez-nous à info@fun4kidsasbl.be ou appelez le 0477 / 99.58.33.</p>
+    <p style="margin-top:20px">À bientôt,<br>L'équipe Fun4Kids</p>
+  `);
+  await sendEmail(data.parent_email, `Votre demande d'inscription — ${label}`, html);
+}
+
+module.exports = { notifyInscription, notifyContact, confirmInscription };

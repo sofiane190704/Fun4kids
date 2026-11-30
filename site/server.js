@@ -133,6 +133,11 @@ app.post('/api/inscription', async (req, res) => {
     } catch (err) {
       console.error('inscription notification failed', err);
     }
+    try {
+      await mail.confirmInscription(activite, body, pay);
+    } catch (err) {
+      console.error('inscription confirmation failed', err);
+    }
     res.json({ ok: true, file: path.basename(filePath), payment: pay });
   } catch (err) {
     console.error('inscription write failed', err);

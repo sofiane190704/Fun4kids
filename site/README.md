@@ -141,7 +141,7 @@ password or token is ever stored server-side beyond the env var itself.
   `inscription.html?activite=stage&semaine=petits-lutins` pre-selects the
   activity (and week, for stages).
 
-## Notification par e-mail à l'ASBL (nouvelle inscription / contact)
+## Notification par e-mail (nouvelle inscription / contact)
 
 À chaque inscription et à chaque message de contact, un e-mail récapitulatif
 est envoyé à l'ASBL (`lib/mail.js`), via l'API HTTP de
@@ -152,13 +152,23 @@ mais **jamais** les informations médicales (`notes_medicales`) : comme pour
 le listing Excel imprimable, celles-ci restent uniquement dans le panneau
 admin protégé par mot de passe.
 
+À chaque inscription (pas au contact), une **confirmation est aussi envoyée
+à la personne qui s'inscrit** (`confirmInscription`, adresse = le champ
+`parent_email` du formulaire) : récapitulatif de la demande, et les
+informations de virement (IBAN, montant, communication, QR code) quand le
+prix est fixe. N'envoie rien si l'adresse ne ressemble pas à un e-mail
+valide (vérification volontairement simple) — jamais bloquant pour
+l'inscription elle-même.
+
 **À configurer une fois** (Vercel → Settings → Environment Variables,
 Production **et** Preview) puis redéployer :
 - `RESEND_API_KEY` — clé API d'un compte [resend.com](https://resend.com)
   (gratuit jusqu'à 3000 e-mails/mois). Obligatoire ; sans elle, aucun
   e-mail n'est envoyé, silencieusement — rien n'est bloqué pour autant.
-- `MAIL_TO` — l'adresse de l'ASBL qui doit recevoir ces notifications
-  (ex. `info@fun4kidsasbl.be`). Obligatoire elle aussi.
+- `MAIL_TO` — l'adresse de l'ASBL qui doit recevoir les notifications de
+  nouvelle inscription/contact (ex. `info@fun4kidsasbl.be`). Sans elle, ces
+  notifications à l'ASBL sont silencieusement désactivées, mais la
+  confirmation au parent continue de fonctionner (elle n'en dépend pas).
 - `MAIL_FROM` — optionnel, par défaut `Fun4Kids <onboarding@resend.dev>`.
   Cette adresse de test Resend ne peut envoyer qu'**à l'adresse du compte
   Resend lui-même** tant qu'aucun domaine n'est vérifié. Pour envoyer
