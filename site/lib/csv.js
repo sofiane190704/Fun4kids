@@ -36,17 +36,22 @@ async function appendRow(dataDir, name, columns, row) {
   if (blobStore.USE_BLOB) {
     const pathname = `data/${name}.csv`;
     const existing = await blobStore.readBlob(pathname);
+    // Un blob qui existe mais est vide (0 octet) compte comme "pas encore de
+    // fichier" pour l'en-tête — sinon une remise à zéro manuelle (tests
+    // locaux, fichier recréé vide) perd l'en-tête pour de bon : chaque ligne
+    // suivante serait alors lue comme si c'était elle l'en-tête.
+    const isNew = !existing || existing.length === 0;
     let out = '';
-    if (!existing) out += toRow(columns);
+    if (isNew) out += toRow(columns);
     out += toRow(values);
-    const content = existing ? Buffer.concat([existing, Buffer.from(out, 'utf8')]) : Buffer.from(out, 'utf8');
+    const content = (existing && existing.length) ? Buffer.concat([existing, Buffer.from(out, 'utf8')]) : Buffer.from(out, 'utf8');
     await blobStore.writeBlob(pathname, content, 'text/csv');
     return pathname;
   }
 
   if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
   const filePath = path.join(dataDir, `${name}.csv`);
-  const isNew = !fs.existsSync(filePath);
+  const isNew = !fs.existsSync(filePath) || fs.statSync(filePath).size === 0;
   let out = '';
   if (isNew) out += toRow(columns);
   out += toRow(values);
@@ -86,13 +91,12 @@ function parseCsv(content) {
 }
 
 /**
- * Counts existing rows in <name>.csv matching `predicate(rowObject)`, where
- * rowObject is keyed by the file's own header row. Returns 0 if the file
- * doesn't exist yet. Used for small, point-in-time lookups (e.g. "has this
- * parent already registered a child for this activity?") — not meant for
- * large-scale querying.
+ * Reads every row of <name>.csv as an array of objects keyed by the file's
+ * own header row. Returns [] if the file doesn't exist yet. Loads the whole
+ * file in memory — fine for Fun4Kids' volume (inscriptions-log.csv is a
+ * handful of KB), not meant for large-scale querying.
  */
-async function countRows(dataDir, name, predicate) {
+async function readRows(dataDir, name) {
   let content;
   if (blobStore.USE_BLOB) {
     const buf = await blobStore.readBlob(`data/${name}.csv`);
@@ -101,17 +105,27 @@ async function countRows(dataDir, name, predicate) {
     const filePath = path.join(dataDir, `${name}.csv`);
     content = fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8') : '';
   }
-  if (!content) return 0;
+  if (!content) return [];
   const rows = parseCsv(content);
-  if (rows.length <= 1) return 0; // header only, or empty
+  if (rows.length <= 1) return []; // header only, or empty
   const header = rows[0];
-  let count = 0;
+  const out = [];
   for (let i = 1; i < rows.length; i++) {
     const obj = {};
     header.forEach((h, idx) => { obj[h] = rows[i][idx]; });
-    if (predicate(obj)) count++;
+    out.push(obj);
   }
-  return count;
+  return out;
 }
 
-module.exports = { appendRow, countRows };
+/**
+ * Counts rows matching `predicate(rowObject)` — see readRows. Used for
+ * small, point-in-time lookups (e.g. "has this parent already registered a
+ * child for this activity?").
+ */
+async function countRows(dataDir, name, predicate) {
+  const rows = await readRows(dataDir, name);
+  return rows.filter(predicate).length;
+}
+
+module.exports = { appendRow, countRows, readRows };

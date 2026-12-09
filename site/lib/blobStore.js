@@ -79,4 +79,13 @@ async function listBlobs(prefix) {
   return out;
 }
 
-module.exports = { USE_BLOB, readBlob, writeBlob, listBlobs };
+/** Moves a blob from one pathname to another (used by the admin panel's
+ * archive/unarchive — e.g. data/stage-petits-lutins.xlsx <->
+ * data/archive/stage-petits-lutins.xlsx), without a manual read+write+delete
+ * round trip. */
+async function renameBlob(fromPathname, toPathname) {
+  const { rename } = sdk();
+  await rename(fromPathname, toPathname, { access: 'private' });
+}
+
+module.exports = { USE_BLOB, readBlob, writeBlob, listBlobs, renameBlob };

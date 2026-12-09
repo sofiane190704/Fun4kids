@@ -91,9 +91,21 @@ database if submissions ever get busy enough for that to matter.
 ## Récupérer les fichiers (admin panel)
 
 Go to `/admin.html` on the live site and log in with `ADMIN_PASSWORD` (set
-below) to list and download every submission file as `.xlsx`/`.csv` —
-`contact.xlsx`, `academie.xlsx`, `anniversaires.xlsx`, `sejour.xlsx`, every
-`stage-<semaine>.xlsx`, and `inscriptions-log.csv` (the full audit trail).
+below). Two tabs:
+
+- **Dashboard** — key counts without downloading anything: total
+  inscriptions, per activity, children per stage week, per académie
+  catégorie, and the last few inscriptions. Computed server-side
+  (`lib/dashboard.js`) straight from `inscriptions-log.csv`, so it's
+  unaffected by archiving (below).
+- **Fichiers** — list and download every submission file as `.xlsx`/`.csv` —
+  `contact.xlsx`, `academie.xlsx`, `anniversaires.xlsx`, `sejour.xlsx`, every
+  `stage-<semaine>.xlsx`, and `inscriptions-log.csv` (the full audit trail).
+  Each active file has an **Archiver** button (e.g. once a stage week is
+  over) that moves it to a separate "Fichiers archivés" list, out of the way
+  but still downloadable or reversible (**Désarchiver**) — implemented as a
+  blob/file move to `data/archive/` (`/api/admin/archive`,
+  `/api/admin/unarchive`), not a delete.
 
 **Setup (one-time):** in the Vercel dashboard, project → **Settings** →
 **Environment Variables**, add `ADMIN_PASSWORD` (Production, and Preview if

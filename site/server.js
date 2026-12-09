@@ -23,6 +23,7 @@ const xlsxRoster = require('./lib/xlsx');
 const blobStore = require('./lib/blobStore');
 const payment = require('./lib/payment');
 const mail = require('./lib/mail');
+const dashboard = require('./lib/dashboard');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -209,6 +210,10 @@ const DOWNLOADABLE_EXT = { '.xlsx': 'application/vnd.openxmlformats-officedocume
 // Internal-only files never exposed through the admin panel (diagnostic round-trip key).
 const HIDDEN_NAMES = new Set(['_diagnostic-test.txt']);
 
+function isValidFileName(name) {
+  return typeof name === 'string' && /^[a-zA-Z0-9_.-]+$/.test(name) && !name.includes('..') && !!DOWNLOADABLE_EXT[path.extname(name)];
+}
+
 app.post('/api/admin/login', requireAdminConfigured, (req, res) => {
   const password = (req.body || {}).password || '';
   if (!safeEqual(password, ADMIN_PASSWORD)) {
@@ -220,46 +225,106 @@ app.post('/api/admin/login', requireAdminConfigured, (req, res) => {
 
 app.get('/api/admin/files', requireAdminConfigured, requireAdminAuth, async (req, res) => {
   try {
-    let files;
+    let active = [];
+    let archived = [];
     if (blobStore.USE_BLOB) {
       const blobs = await blobStore.listBlobs('data/');
-      files = blobs
-        .map((b) => ({ name: b.pathname.replace(/^data\//, ''), size: b.size, updatedAt: b.uploadedAt }))
-        .filter((f) => !HIDDEN_NAMES.has(f.name));
+      blobs.forEach((b) => {
+        const rel = b.pathname.replace(/^data\//, '');
+        const entry = { name: rel.replace(/^archive\//, ''), size: b.size, updatedAt: b.uploadedAt };
+        if (HIDDEN_NAMES.has(entry.name)) return;
+        (rel.startsWith('archive/') ? archived : active).push(entry);
+      });
     } else {
       const fs = require('fs');
-      files = fs.existsSync(DATA_DIR)
-        ? fs.readdirSync(DATA_DIR)
-          .filter((name) => !HIDDEN_NAMES.has(name))
+      const listDir = (dir) => (fs.existsSync(dir)
+        ? fs.readdirSync(dir)
+          .filter((name) => !HIDDEN_NAMES.has(name) && fs.statSync(path.join(dir, name)).isFile())
           .map((name) => {
-            const stat = fs.statSync(path.join(DATA_DIR, name));
+            const stat = fs.statSync(path.join(dir, name));
             return { name, size: stat.size, updatedAt: stat.mtime.toISOString() };
           })
-        : [];
+        : []);
+      active = listDir(DATA_DIR);
+      archived = listDir(path.join(DATA_DIR, 'archive'));
     }
-    files = files.filter((f) => DOWNLOADABLE_EXT[path.extname(f.name)]);
-    files.sort((a, b) => a.name.localeCompare(b.name));
-    res.json({ ok: true, files });
+    const finish = (list) => list.filter((f) => DOWNLOADABLE_EXT[path.extname(f.name)]).sort((a, b) => a.name.localeCompare(b.name));
+    res.json({ ok: true, files: finish(active), archived: finish(archived) });
   } catch (err) {
     console.error('admin files list failed', err);
     res.status(500).json({ ok: false, error: 'Impossible de lister les fichiers.' });
   }
 });
 
+app.post('/api/admin/archive', requireAdminConfigured, requireAdminAuth, async (req, res) => {
+  const name = (req.body || {}).name;
+  if (!isValidFileName(name)) return res.status(400).json({ ok: false, error: 'Nom de fichier invalide.' });
+  try {
+    if (blobStore.USE_BLOB) {
+      await blobStore.renameBlob(`data/${name}`, `data/archive/${name}`);
+    } else {
+      const fs = require('fs');
+      const from = path.join(DATA_DIR, name);
+      if (!fs.existsSync(from)) return res.status(404).json({ ok: false, error: 'Fichier introuvable.' });
+      const archiveDir = path.join(DATA_DIR, 'archive');
+      if (!fs.existsSync(archiveDir)) fs.mkdirSync(archiveDir, { recursive: true });
+      fs.renameSync(from, path.join(archiveDir, name));
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('admin archive failed', err);
+    res.status(500).json({ ok: false, error: 'Archivage impossible.' });
+  }
+});
+
+app.post('/api/admin/unarchive', requireAdminConfigured, requireAdminAuth, async (req, res) => {
+  const name = (req.body || {}).name;
+  if (!isValidFileName(name)) return res.status(400).json({ ok: false, error: 'Nom de fichier invalide.' });
+  try {
+    if (blobStore.USE_BLOB) {
+      await blobStore.renameBlob(`data/archive/${name}`, `data/${name}`);
+    } else {
+      const fs = require('fs');
+      const from = path.join(DATA_DIR, 'archive', name);
+      if (!fs.existsSync(from)) return res.status(404).json({ ok: false, error: 'Fichier introuvable.' });
+      fs.renameSync(from, path.join(DATA_DIR, name));
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('admin unarchive failed', err);
+    res.status(500).json({ ok: false, error: 'Désarchivage impossible.' });
+  }
+});
+
+app.get('/api/admin/dashboard', requireAdminConfigured, requireAdminAuth, async (req, res) => {
+  try {
+    const data = await dashboard.buildDashboard(DATA_DIR);
+    res.json({ ok: true, ...data });
+  } catch (err) {
+    console.error('admin dashboard failed', err);
+    res.status(500).json({ ok: false, error: 'Impossible de calculer le dashboard.' });
+  }
+});
+
 app.get('/api/admin/download/:name', requireAdminConfigured, requireAdminAuth, async (req, res) => {
   const name = req.params.name;
-  // Reject anything but a bare filename (no path traversal) with an allowed extension.
-  if (!/^[a-zA-Z0-9_.-]+$/.test(name) || name.includes('..') || !DOWNLOADABLE_EXT[path.extname(name)]) {
+  if (!isValidFileName(name)) {
     return res.status(400).json({ ok: false, error: 'Nom de fichier invalide.' });
   }
   try {
+    // Un fichier peut être actif ou archivé — on cherche aux deux endroits
+    // plutôt que d'exiger que le panneau admin sache lequel avant de
+    // télécharger.
     let content;
     if (blobStore.USE_BLOB) {
       content = await blobStore.readBlob(`data/${name}`);
+      if (!content) content = await blobStore.readBlob(`data/archive/${name}`);
     } else {
       const fs = require('fs');
-      const filePath = path.join(DATA_DIR, name);
-      content = fs.existsSync(filePath) ? await fs.promises.readFile(filePath) : null;
+      const activePath = path.join(DATA_DIR, name);
+      const archivePath = path.join(DATA_DIR, 'archive', name);
+      if (fs.existsSync(activePath)) content = await fs.promises.readFile(activePath);
+      else if (fs.existsSync(archivePath)) content = await fs.promises.readFile(archivePath);
     }
     if (!content) return res.status(404).json({ ok: false, error: 'Fichier introuvable.' });
     res.setHeader('Content-Type', DOWNLOADABLE_EXT[path.extname(name)]);
