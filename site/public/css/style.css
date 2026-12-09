@@ -405,6 +405,18 @@ section { position: relative; }
   color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700;
 }
 .site-footer__social a:hover { background: var(--orange); color: #fff; }
+/* Deux pages Facebook distinctes (ASBL générale + académie de futsal) :
+   icône + nom affiché, l'une sous l'autre, pour qu'on sache où mène chaque
+   lien sans avoir à survoler (essentiel sur mobile). */
+.site-footer__fb-list { display: flex; flex-direction: column; gap: 10px; }
+.site-footer__fb { display: flex; align-items: center; gap: 10px; }
+.site-footer__fb-icon {
+  width: 40px; height: 40px; border-radius: 50%; background: var(--footer-line);
+  color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0;
+}
+.site-footer__fb-label { font-size: 14.5px; color: var(--footer-text); }
+.site-footer__fb:hover .site-footer__fb-icon { background: var(--orange); }
+.site-footer__fb:hover .site-footer__fb-label { color: var(--orange-vivid); }
 .site-footer__col { display: flex; flex-direction: column; gap: 14px; }
 .site-footer__col h3 { font-weight: 700; font-size: 19px; color: #fff; }
 .site-footer__col a, .site-footer__col span { font-size: 15.5px; color: var(--footer-text); line-height: 1.7; }
