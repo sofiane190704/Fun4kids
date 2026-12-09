@@ -6,36 +6,81 @@
 
   // Une entrée par semaine de stage affichée sur stages.html. `bands` liste
   // les tranches d'âge proposées (une seule pour un stage à prix unique,
-  // comme le Stage de Futsal) ; `id` est soumis dans le champ caché
-  // stage_age_band (clé stable pour le calcul du prix), `label` est le
-  // texte affiché dans le menu déroulant. Même table que
-  // lib/payment.js (STAGE_PRICES_CENTS) ; le serveur recalcule de toute
-  // façon le montant final à partir de stage_semaine_slug + stage_age_band.
+  // comme le Stage de Futsal) ; `label` est le texte affiché dans le menu
+  // déroulant ET la valeur soumise par le <select> (seule source de vérité
+  // pour la tranche — voir bandForLabel ci-dessous : on ne suit plus l'état
+  // via un champ cachéséparé, pour éviter tout désync entre ce qui est
+  // affiché et ce qui est effectivement soumis). `id` reste la clé stable
+  // utilisée pour le calcul du prix, envoyée dans stage_age_band juste avant
+  // la soumission. Même table que lib/payment.js (STAGE_PRICES_CENTS) ; le
+  // serveur recalcule de toute façon le montant final à partir de
+  // stage_semaine_slug + stage_age_band (et, en secours, du libellé lui-même).
+  // `min` = âge à partir duquel la tranche s'applique (sert à la
+  // restriction automatique ci-dessous — ageYearsFromBirthdate /
+  // eligibleStageBand) ; la tranche suivante (par `min` croissant) fixe la
+  // borne haute, implicitement.
   const STAGE_WEEKS = {
     'petits-lutins': {
       label: 'Les petits lutins — 21 au 24 décembre',
       bands: [
-        { id: 'young', range: '2,5 – 5 ans', price: '70 €', label: '2,5 – 5 ans (70 €)' },
-        { id: 'old', range: '6 – 12 ans', price: '80 €', label: '6 – 12 ans (80 €)' },
+        { id: 'young', min: 2.5, range: '2,5 – 5 ans', price: '70 €', label: '2,5 – 5 ans (70 €)' },
+        { id: 'old', min: 6, range: '6 – 12 ans', price: '80 €', label: '6 – 12 ans (80 €)' },
       ],
       garderie: { matin: 'Matin (dès 7h15)', soir: "Soir (jusqu'à 18h)" },
     },
     'fabrique-etoiles': {
       label: 'La fabrique aux étoiles — 28 au 31 décembre',
       bands: [
-        { id: 'young', range: '2,5 – 5 ans', price: '70 €', label: '2,5 – 5 ans (70 €)' },
-        { id: 'old', range: '6 – 12 ans', price: '80 €', label: '6 – 12 ans (80 €)' },
+        { id: 'young', min: 2.5, range: '2,5 – 5 ans', price: '70 €', label: '2,5 – 5 ans (70 €)' },
+        { id: 'old', min: 6, range: '6 – 12 ans', price: '80 €', label: '6 – 12 ans (80 €)' },
       ],
       garderie: { matin: 'Matin (dès 7h15)', soir: "Soir (jusqu'à 18h)" },
     },
     'futsal-noel': {
       label: 'Stage de Futsal — 28 au 30 décembre',
       bands: [
-        { id: 'flat', range: '6 – 15 ans', price: '60 €', label: '6 – 15 ans (60 €)' },
+        { id: 'flat', min: 6, range: '6 – 15 ans', price: '60 €', label: '6 – 15 ans (60 €)' },
       ],
       garderie: { matin: 'Matin (dès 8h)', soir: "Soir (jusqu'à 17h)" },
     },
   };
+
+  // Académie : chaque catégorie a un âge minimum (et, pour Baby Futsal, un
+  // maximum) — contrairement aux tranches de stage, plusieurs catégories
+  // peuvent rester valables en même temps pour un même âge (ce sont des
+  // types d'entraînement différents, pas une partition stricte).
+  const ACADEMIE_CATEGORIES = [
+    { label: 'Baby Futsal (2 – 3 ans)', min: 2, max: 4 },
+    { label: 'Séances 4 – 99 ans', min: 4, max: 100 },
+    { label: 'Entraînement spécifique (dès 6 ans)', min: 6, max: 100 },
+    { label: 'Entraînement gardien (dès 6 ans)', min: 6, max: 100 },
+  ];
+
+  /** Âge exact en années (décimal) à partir d'une date de naissance
+   *  "YYYY-MM-DD", ou null si la date est vide/invalide. */
+  function ageYearsFromBirthdate(dateStr) {
+    if (!dateStr) return null;
+    const dob = new Date(dateStr + 'T00:00:00');
+    if (isNaN(dob.getTime())) return null;
+    const msPerYear = 365.25 * 24 * 3600 * 1000;
+    const age = (Date.now() - dob.getTime()) / msPerYear;
+    return age >= 0 ? age : null;
+  }
+
+  function childAge(form) {
+    const input = form.querySelector('[name="child_naissance"]');
+    return input ? ageYearsFromBirthdate(input.value) : null;
+  }
+
+  /** Index de la tranche de stage la plus haute dont l'âge atteint le
+   *  minimum (bands triées par `min` croissant) — ou 0 si l'âge est
+   *  inférieur à toutes les tranches (garde-fou, ne devrait pas arriver vu
+   *  l'âge minimum des stages). */
+  function eligibleStageBandIndex(week, age) {
+    let idx = 0;
+    week.bands.forEach((band, i) => { if (age >= band.min) idx = i; });
+    return idx;
+  }
   const SEMAINE_PARAM_MAP = Object.fromEntries(
     Object.entries(STAGE_WEEKS).map(([slug, week]) => [slug, week.label])
   );
@@ -52,14 +97,26 @@
     return STAGE_WEEKS[slug] || STAGE_WEEKS['petits-lutins'];
   }
 
+  // Seule source de vérité pour la tranche d'âge : le libellé actuellement
+  // affiché dans le <select>, jamais un état suivi séparément (c'est ce
+  // second état, pouvant diverger de l'affichage, qui causait une
+  // inscription facturée sur la mauvaise tranche).
+  function bandForLabel(week, label) {
+    return week.bands.find((b) => b.label === label) || week.bands[0];
+  }
+
   // Régénère les options "Tranche d'âge" et "Garderie" selon la semaine de
   // stage choisie (le Stage de Futsal n'a qu'une tranche d'âge à prix
   // unique, et des horaires de garderie différents des autres semaines).
+  // Dès que la date de naissance de l'enfant est connue, la tranche
+  // d'âge incompatible est désactivée (impossible à sélectionner) et la
+  // bonne est choisie automatiquement — c'est précisément ce choix manuel
+  // qui a causé une inscription facturée sur la mauvaise tranche.
   function updateStageFields() {
     const form = document.getElementById('inscription-form');
     const ageSel = form.querySelector('[data-stage-age]');
-    const bandInput = form.querySelector('[data-stage-age-band]');
     const garderieSel = form.querySelector('[data-stage-garderie]');
+    const hint = form.querySelector('[data-stage-age-hint]');
     if (!ageSel) return;
     const week = currentStageWeek(form);
 
@@ -69,7 +126,16 @@
       opt.textContent = band.label;
       ageSel.appendChild(opt);
     });
-    if (bandInput) bandInput.value = week.bands[0].id;
+
+    const age = childAge(form);
+    if (age != null) {
+      const targetIndex = eligibleStageBandIndex(week, age);
+      Array.from(ageSel.options).forEach((opt, i) => { opt.disabled = i !== targetIndex; });
+      ageSel.selectedIndex = targetIndex;
+    } else {
+      Array.from(ageSel.options).forEach((opt) => { opt.disabled = false; });
+    }
+    if (hint) hint.style.display = age != null && week.bands.length > 1 ? '' : 'none';
 
     if (garderieSel) {
       const options = ['Non merci', week.garderie.matin, week.garderie.soir, 'Matin et soir'];
@@ -80,6 +146,42 @@
         garderieSel.appendChild(opt);
       });
     }
+  }
+
+  // Grise les catégories d'Académie hors de l'âge de l'enfant (ex. "Baby
+  // Futsal 2-3 ans" pour un enfant de 8 ans) et bascule vers la première
+  // catégorie restée valable si la sélection actuelle ne l'est plus. Si
+  // aucune catégorie ne correspond (donnée de naissance aberrante), on
+  // laisse tout sélectionnable plutôt que de bloquer l'inscription.
+  function applyAcademieAgeRestriction() {
+    const form = document.getElementById('inscription-form');
+    const catSel = form.querySelector('[name="academie_categorie"]');
+    const hint = form.querySelector('[data-academie-categorie-hint]');
+    if (!catSel) return;
+    const age = childAge(form);
+    const options = Array.from(catSel.options);
+    if (age == null) {
+      options.forEach((opt) => { opt.disabled = false; });
+      if (hint) hint.style.display = 'none';
+      return;
+    }
+    let anyEligible = false;
+    options.forEach((opt) => {
+      const meta = ACADEMIE_CATEGORIES.find((c) => c.label === opt.textContent);
+      const eligible = !meta || (age >= meta.min && age < meta.max);
+      opt.disabled = !eligible;
+      if (eligible) anyEligible = true;
+    });
+    if (!anyEligible) {
+      options.forEach((opt) => { opt.disabled = false; });
+      if (hint) hint.style.display = 'none';
+      return;
+    }
+    if (catSel.selectedOptions[0] && catSel.selectedOptions[0].disabled) {
+      const firstEligible = options.find((opt) => !opt.disabled);
+      if (firstEligible) firstEligible.selected = true;
+    }
+    if (hint) hint.style.display = '';
   }
 
   let state = { step: 1, activity: null };
@@ -103,16 +205,15 @@
 
     const stageSemaine = form.querySelector('[name="stage_semaine"]');
     if (stageSemaine) stageSemaine.addEventListener('change', updateStageFields);
-    const stageAge = form.querySelector('[data-stage-age]');
-    if (stageAge) {
-      stageAge.addEventListener('change', () => {
-        const bandInput = form.querySelector('[data-stage-age-band]');
-        const week = currentStageWeek(form);
-        const band = week.bands[stageAge.selectedIndex] || week.bands[0];
-        if (bandInput) bandInput.value = band.id;
+    const childNaissance = form.querySelector('[name="child_naissance"]');
+    if (childNaissance) {
+      childNaissance.addEventListener('change', () => {
+        updateStageFields();
+        applyAcademieAgeRestriction();
       });
     }
     updateStageFields();
+    applyAcademieAgeRestriction();
 
     form.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -125,6 +226,8 @@
       form.reset();
       state = { step: 1, activity: null };
       document.querySelectorAll('[data-fields]').forEach((el) => (el.style.display = 'none'));
+      updateStageFields();
+      applyAcademieAgeRestriction();
       goToStep(1);
     });
 
@@ -158,7 +261,7 @@
     if (childTitle) {
       childTitle.textContent = activity === 'sejour' ? 'Le jeune participant (10 – 17 ans)' : "Informations de l'enfant";
     }
-    if (activity === 'academie') updateAcademieJourVisibility();
+    if (activity === 'academie') { updateAcademieJourVisibility(); applyAcademieAgeRestriction(); }
   }
 
   function updateAcademieJourVisibility() {
@@ -210,7 +313,7 @@
     if (activity === 'stage') {
       const slug = STAGE_WEEK_SLUGS[data.stage_semaine] || 'petits-lutins';
       const week = STAGE_WEEKS[slug] || STAGE_WEEKS['petits-lutins'];
-      const band = week.bands.find((b) => b.id === data.stage_age_band) || week.bands[0];
+      const band = bandForLabel(week, data.stage_age);
       return { price: band.price, note: band.range + ', garderie incluse · -10% dès le 2e enfant' };
     }
     if (activity === 'sejour') return { price: '750 €', note: 'transport et pension complète inclus' };
@@ -284,6 +387,9 @@
     if (activity === 'stage') {
       payload.stage_semaine_label = data.stage_semaine;
       payload.stage_semaine_slug = STAGE_WEEK_SLUGS[data.stage_semaine] || null;
+      const slug = payload.stage_semaine_slug || 'petits-lutins';
+      const week = STAGE_WEEKS[slug] || STAGE_WEEKS['petits-lutins'];
+      payload.stage_age_band = bandForLabel(week, data.stage_age).id;
     }
 
     try {

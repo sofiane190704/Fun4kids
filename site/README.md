@@ -229,9 +229,15 @@ Les stages ont un prix différent par semaine (`lib/payment.js`, table
 lutins" et "La fabrique aux étoiles" (70 €/80 € selon l'âge) et le "Stage de
 Futsal" à prix unique (60 €, 6-15 ans, pas de distinction par âge — table
 `{ flat: ... }` plutôt que `{ young, old }`). La tranche d'âge choisie est
-transmise par le champ caché `stage_age_band` (`young`/`old`/`flat`,
-voir `public/js/inscription.js`, `STAGE_WEEKS`), pas par analyse du texte
-affiché — plus robuste quand les libellés changent.
+dérivée, au moment de l'envoi, du libellé actuellement affiché dans le
+`<select>` "Tranche d'âge" (`public/js/inscription.js`, `STAGE_WEEKS` +
+`bandForLabel`) et transmise dans le champ `stage_age_band`
+(`young`/`old`/`flat`). Le serveur (`lib/payment.js`,
+`STAGE_AGE_BAND_BY_LABEL`) redérive la tranche à partir de ce même libellé
+en seconde ligne de défense, au cas où `stage_age_band` serait incohérent —
+avant cette dérivation unique, la tranche était suivie séparément via un
+champ caché synchronisé par un écouteur d'événement, ce qui a pu diverger de
+l'affichage pour une inscription réelle (facturée sur la mauvaise tranche).
 
 **Tarif famille** : -10% appliqué automatiquement dès le 2e enfant d'un
 même responsable (identifié par e-mail) inscrit à l'académie ou à un stage

@@ -80,6 +80,21 @@ const STAGE_PRICES_CENTS = {
   default: { young: 7000, old: 8000 },
 };
 
+// Libellé affiché dans le <select> "Tranche d'âge" (public/js/inscription.js,
+// STAGE_WEEKS[*].bands[*].label) -> tranche. Le champ stage_age_band envoyé
+// par le client est dérivé de ce même libellé au moment de l'envoi, mais on
+// préfère ici re-dériver depuis le libellé quand on le reconnaît plutôt que
+// de faire confiance au champ séparé : un bug passé a permis aux deux de
+// diverger (le libellé affiché à l'utilisateur ne correspondant plus à la
+// tranche effectivement facturée), ce qui est désormais impossible côté
+// client (voir bandForLabel) mais reste couvert ici en seconde ligne de
+// défense.
+const STAGE_AGE_BAND_BY_LABEL = {
+  '2,5 – 5 ans (70 €)': 'young',
+  '6 – 12 ans (80 €)': 'old',
+  '6 – 15 ans (60 €)': 'flat',
+};
+
 /** Montant en centimes, même grille que public/js/inscription.js.
  *  Renvoie null quand le prix n'est pas fixe (séances spécifiques/gardien). */
 function computeAmountCents(activity, rawData) {
@@ -99,7 +114,8 @@ function computeAmountCents(activity, rawData) {
   if (activity === 'stage') {
     const table = STAGE_PRICES_CENTS[data.stage_semaine_slug] || STAGE_PRICES_CENTS.default;
     if (table.flat != null) return table.flat;
-    return data.stage_age_band === 'old' ? table.old : table.young;
+    const band = STAGE_AGE_BAND_BY_LABEL[data.stage_age] || data.stage_age_band;
+    return band === 'old' ? table.old : table.young;
   }
   if (activity === 'sejour') return 75000;
   return null;
