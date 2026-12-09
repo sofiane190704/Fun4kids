@@ -109,7 +109,7 @@ function computeAmountCents(activity, rawData) {
   }
   if (activity === 'anniv') {
     const n = parseInt(data.anniv_count, 10);
-    return (n && n >= 10 ? n : 10) * 1400;
+    return (n && n >= 10 ? n : 10) * 1500;
   }
   if (activity === 'stage') {
     const table = STAGE_PRICES_CENTS[data.stage_semaine_slug] || STAGE_PRICES_CENTS.default;

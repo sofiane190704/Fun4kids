@@ -307,8 +307,8 @@
     }
     if (activity === 'anniv') {
       const n = parseInt(data.anniv_count, 10);
-      if (n && n >= 10) return { price: (n * 14) + ' €', note: n + ' enfants × 14 €' };
-      return { price: '140 €', note: '10 enfants minimum × 14 €' };
+      if (n && n >= 10) return { price: (n * 15) + ' €', note: n + ' enfants × 15 €' };
+      return { price: '150 €', note: '10 enfants minimum × 15 €' };
     }
     if (activity === 'stage') {
       const slug = STAGE_WEEK_SLUGS[data.stage_semaine] || 'petits-lutins';
