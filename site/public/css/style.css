@@ -399,12 +399,6 @@ section { position: relative; }
 .site-footer__brand { display: flex; flex-direction: column; gap: 18px; }
 .site-footer__brand img { height: 64px; width: auto; background: var(--white); border-radius: 14px; padding: 6px 10px; align-self: flex-start; }
 .site-footer__brand p { font-size: 15.5px; line-height: 1.7; color: var(--footer-text); max-width: 290px; }
-.site-footer__social { display: flex; gap: 10px; }
-.site-footer__social a {
-  width: 40px; height: 40px; border-radius: 50%; background: var(--footer-line);
-  color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700;
-}
-.site-footer__social a:hover { background: var(--orange); color: #fff; }
 /* Deux pages Facebook distinctes (ASBL générale + académie de futsal) :
    icône + nom affiché, l'une sous l'autre, pour qu'on sache où mène chaque
    lien sans avoir à survoler (essentiel sur mobile). */
