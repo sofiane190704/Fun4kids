@@ -7,7 +7,10 @@
 //    attendance columns left blank for staff to tick by hand, and a trailing
 //    ANIMATEUR column left blank for manual group assignment — matching the
 //    ASBL's own "Listing présence" sheets.
-//  - Académie / Anniversaires / Séjour: one running roster per activity.
+//  - Séjours: one .xlsx PER SÉJOUR (e.g. sejour-lloret-del-mar.xlsx,
+//    sejour-rabat-maroc.xlsx), same idea as stages — each séjour has its own
+//    dates and price and must never land in the same listing as another.
+//  - Académie / Anniversaires: one running roster per activity.
 //  - PAIEMENT is pre-filled with the amount due and the unique structured
 //    communication (+++xxx/xxxx/xxxxx+++) shown to the parent with the
 //    payment QR code (see lib/payment.js), so staff can match the bank
@@ -170,8 +173,15 @@ async function appendAnnivRow(dataDir, data) {
   return appendRow(key, 'Listing Anniversaires', headers, values);
 }
 
-async function appendSejourRow(dataDir, data) {
-  const key = blobStore.USE_BLOB ? 'data/sejour.xlsx' : path.join(dataDir, 'sejour.xlsx');
+/** Séjour inscription -> data/sejour-<sessionSlug>.xlsx, one workbook per
+ * séjour (même principe que les stages ci-dessus). Le séjour Lloret del Mar
+ * a été retiré du site au profit du SAFA Trip à Rabat ; ses éventuelles
+ * inscriptions passées restent dans l'ancien data/sejour.xlsx, non touché
+ * ici — seul un nouveau séjour écrit désormais dans ce fichier. */
+async function appendSejourRow(dataDir, sessionLabel, sessionSlug, data) {
+  const slug = sessionSlug || slugify(sessionLabel) || 'sejour';
+  const filename = `sejour-${slug}.xlsx`;
+  const key = blobStore.USE_BLOB ? `data/${filename}` : path.join(dataDir, filename);
   const headers = ['N°', 'NOM', 'PRENOM', 'AGE', 'GSM', 'MAIL', 'CONTACT URGENCE', 'TEL URGENCE', 'PAIEMENT'];
   const values = [
     data.child_nom || '',
@@ -183,7 +193,7 @@ async function appendSejourRow(dataDir, data) {
     data.sejour_urgence_tel || '',
     data._paiement || '',
   ];
-  return appendRow(key, 'Listing Séjour — Lloret del Mar 2027', headers, values);
+  return appendRow(key, `Listing Séjour — ${sessionLabel}`, headers, values);
 }
 
 /** Contact-form message -> data/contact.xlsx, one running log. */

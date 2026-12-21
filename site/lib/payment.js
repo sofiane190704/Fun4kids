@@ -18,7 +18,8 @@
 // bancaires »).
 //
 // Tarif famille : -10% dès le 2e enfant d'un même responsable inscrit à
-// l'académie ou à un stage (pas aux anniversaires, pas au séjour) — voir
+// l'académie ou à un stage (pas aux anniversaires, pas aux séjours — le
+// SAFA Trip à Rabat n'applique pas cette réduction) — voir
 // countPriorSiblings() plus bas pour comment c'est détecté.
 
 const QRCode = require('qrcode');
@@ -80,6 +81,14 @@ const STAGE_PRICES_CENTS = {
   default: { young: 7000, old: 8000 },
 };
 
+// Prix par séjour (public/sejour.html) — clé = sejour_session_slug, même
+// table que SEJOUR_SESSIONS dans public/js/inscription.js. "default" sert de
+// garde-fou si le slug est absent/inconnu.
+const SEJOUR_PRICES_CENTS = {
+  'rabat-maroc': 139900,
+  default: 139900,
+};
+
 // Libellé affiché dans le <select> "Tranche d'âge" (public/js/inscription.js,
 // STAGE_WEEKS[*].bands[*].label) -> tranche. Le champ stage_age_band envoyé
 // par le client est dérivé de ce même libellé au moment de l'envoi, mais on
@@ -117,7 +126,7 @@ function computeAmountCents(activity, rawData) {
     const band = STAGE_AGE_BAND_BY_LABEL[data.stage_age] || data.stage_age_band;
     return band === 'old' ? table.old : table.young;
   }
-  if (activity === 'sejour') return 75000;
+  if (activity === 'sejour') return SEJOUR_PRICES_CENTS[data.sejour_session_slug] ?? SEJOUR_PRICES_CENTS.default;
   return null;
 }
 

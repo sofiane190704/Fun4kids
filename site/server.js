@@ -1,10 +1,11 @@
 // Fun4Kids ASBL — static site server + form submission endpoints.
 // Serves public/ as-is. Every form (contact, académie, anniversaire, stage,
-// séjour) is appended to its own .xlsx workbook under data/ (Stages get one
-// workbook PER WEEK), matching the ASBL's existing paper listing format —
-// see lib/xlsx.js. A separate CSV audit log keeps the full raw payload of
-// every inscription (incl. optional medical notes, deliberately left out of
-// the printable rosters — see lib/xlsx.js header comment).
+// séjour) is appended to its own .xlsx workbook under data/ (Stages and
+// séjours each get one workbook PER WEEK / PER SÉJOUR), matching the ASBL's
+// existing paper listing format — see lib/xlsx.js. A separate CSV audit log
+// keeps the full raw payload of every inscription (incl. optional medical
+// notes, deliberately left out of the printable rosters — see lib/xlsx.js
+// header comment).
 //
 // A small password-protected admin panel (public/admin.html + /api/admin/*
 // below) lets the ASBL team list and download those files at any time —
@@ -64,14 +65,14 @@ const REQUIRED_FIELDS = {
   academie: ['child_nom', 'child_prenom'],
   anniv: ['anniv_date'],
   stage: ['child_nom', 'child_prenom', 'stage_semaine'],
-  sejour: ['child_nom', 'child_prenom'],
+  sejour: ['child_nom', 'child_prenom', 'sejour_session'],
 };
 
 const WRITERS = {
   academie: (data) => xlsxRoster.appendAcademieRow(DATA_DIR, data),
   anniv: (data) => xlsxRoster.appendAnnivRow(DATA_DIR, data),
   stage: (data) => xlsxRoster.appendStageRow(DATA_DIR, data.stage_semaine_label || data.stage_semaine, data.stage_semaine_slug, data),
-  sejour: (data) => xlsxRoster.appendSejourRow(DATA_DIR, data),
+  sejour: (data) => xlsxRoster.appendSejourRow(DATA_DIR, data.sejour_session, data.sejour_session_slug, data),
 };
 
 app.post('/api/contact', async (req, res) => {
@@ -149,7 +150,7 @@ app.post('/api/inscription', async (req, res) => {
 // ---------------------------------------------------------------------------
 // Admin panel API — lets the ASBL team list and download every submission
 // file (contact.xlsx, academie.xlsx, anniversaires.xlsx, stage-*.xlsx,
-// sejour.xlsx, plus the inscriptions-log.csv audit trail) from
+// sejour-*.xlsx, plus the inscriptions-log.csv audit trail) from
 // public/admin.html, gated behind a single shared password.
 //
 // ADMIN_PASSWORD must be set (Vercel project settings -> Environment

@@ -45,6 +45,34 @@
     },
   };
 
+  // Un séjour par ligne — `label` est le texte affiché dans le menu
+  // déroulant ET la valeur soumise par le <select> (même logique que
+  // STAGE_WEEKS ci-dessus : seule source de vérité pour la session). `price`/
+  // `note` alimentent le récapitulatif ; `ageHint` affiche la tranche d'âge
+  // propre à ce séjour sous le menu. Même table que lib/payment.js
+  // (SEJOUR_PRICES_CENTS) ; le serveur recalcule de toute façon le montant
+  // final à partir de sejour_session_slug.
+  const SEJOUR_SESSIONS = {
+    'rabat-maroc': {
+      label: 'SAFA Trip — Rabat (Maroc) — 23 au 30 octobre 2027',
+      price: '1 399 €',
+      note: 'vol, transport, hébergement et pension complète inclus · payable en plusieurs fois',
+      ageHint: 'dès 12 ans',
+    },
+  };
+  const SESSION_PARAM_MAP = Object.fromEntries(
+    Object.entries(SEJOUR_SESSIONS).map(([slug, s]) => [slug, s.label])
+  );
+  const SEJOUR_SESSION_SLUGS = Object.fromEntries(
+    Object.entries(SESSION_PARAM_MAP).map(([slug, label]) => [label, slug])
+  );
+
+  function currentSejourSession(form) {
+    const sel = form.querySelector('[name="sejour_session"]');
+    const slug = (sel && SEJOUR_SESSION_SLUGS[sel.value]) || 'rabat-maroc';
+    return SEJOUR_SESSIONS[slug] || SEJOUR_SESSIONS['rabat-maroc'];
+  }
+
   // Académie : chaque catégorie a un âge minimum (et, pour Baby Futsal, un
   // maximum) — contrairement aux tranches de stage, plusieurs catégories
   // peuvent rester valables en même temps pour un même âge (ce sont des
@@ -205,6 +233,8 @@
 
     const stageSemaine = form.querySelector('[name="stage_semaine"]');
     if (stageSemaine) stageSemaine.addEventListener('change', updateStageFields);
+    const sejourSession = form.querySelector('[name="sejour_session"]');
+    if (sejourSession) sejourSession.addEventListener('change', updateSejourChildTitle);
     const childNaissance = form.querySelector('[name="child_naissance"]');
     if (childNaissance) {
       childNaissance.addEventListener('change', () => {
@@ -242,6 +272,12 @@
         if (sel) sel.value = SEMAINE_PARAM_MAP[semaine];
         updateStageFields();
       }
+      const session = params.get('session');
+      if (activite === 'sejour' && session && SESSION_PARAM_MAP[session]) {
+        const sel = form.querySelector('[name="sejour_session"]');
+        if (sel) sel.value = SESSION_PARAM_MAP[session];
+        updateSejourChildTitle();
+      }
     }
   });
 
@@ -257,11 +293,25 @@
     document.querySelectorAll(`[data-fields="${activity}"]`).forEach((el) => (el.style.display = 'flex'));
     const isChild = activity === 'academie' || activity === 'stage' || activity === 'sejour';
     document.querySelectorAll('[data-fields="child"]').forEach((el) => (el.style.display = isChild ? 'flex' : 'none'));
-    const childTitle = document.querySelector('[data-child-title]');
-    if (childTitle) {
-      childTitle.textContent = activity === 'sejour' ? 'Le jeune participant (10 – 17 ans)' : "Informations de l'enfant";
+    if (activity === 'sejour') updateSejourChildTitle();
+    else {
+      const childTitle = document.querySelector('[data-child-title]');
+      if (childTitle) childTitle.textContent = "Informations de l'enfant";
     }
     if (activity === 'academie') { updateAcademieJourVisibility(); applyAcademieAgeRestriction(); }
+  }
+
+  // Tranche d'âge du séjour actuellement sélectionné (dès 12 ans pour le
+  // SAFA Trip à Rabat) — affichée à titre indicatif à côté du menu de
+  // session. Dérivée de SEJOUR_SESSIONS plutôt que codée en dur ici, pour
+  // qu'un futur séjour avec une autre tranche d'âge n'ait qu'un seul endroit
+  // à mettre à jour.
+  function updateSejourChildTitle() {
+    const form = document.getElementById('inscription-form');
+    const childTitle = document.querySelector('[data-child-title]');
+    if (!form || !childTitle) return;
+    const session = currentSejourSession(form);
+    childTitle.textContent = `Le jeune participant (${session.ageHint})`;
   }
 
   function updateAcademieJourVisibility() {
@@ -316,7 +366,11 @@
       const band = bandForLabel(week, data.stage_age);
       return { price: band.price, note: band.range + ', garderie incluse · -10% dès le 2e enfant' };
     }
-    if (activity === 'sejour') return { price: '750 €', note: 'transport et pension complète inclus' };
+    if (activity === 'sejour') {
+      const slug = SEJOUR_SESSION_SLUGS[data.sejour_session] || 'rabat-maroc';
+      const session = SEJOUR_SESSIONS[slug] || SEJOUR_SESSIONS['rabat-maroc'];
+      return { price: session.price, note: session.note };
+    }
     return { price: '—', note: '' };
   }
 
@@ -390,6 +444,9 @@
       const slug = payload.stage_semaine_slug || 'petits-lutins';
       const week = STAGE_WEEKS[slug] || STAGE_WEEKS['petits-lutins'];
       payload.stage_age_band = bandForLabel(week, data.stage_age).id;
+    }
+    if (activity === 'sejour') {
+      payload.sejour_session_slug = SEJOUR_SESSION_SLUGS[data.sejour_session] || 'rabat-maroc';
     }
 
     try {
